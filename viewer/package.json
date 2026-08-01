@@ -1,0 +1,9 @@
+{
+  "name": "mnr-viewer",
+  "version": "1.0.0",
+  "scripts": {
+    "server": "node server/index.js",
+    "client": "cd client && npm start",
+    "dev": "start cmd /k \"npm run server\" && start cmd /k \"npm run client\""
+  }
+}
