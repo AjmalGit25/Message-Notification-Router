@@ -1,130 +1,182 @@
-# HackerRank Orchestrate
+# Message Notification Router
 
-Starter repository for the **HackerRank Orchestrate** 24-hour hackathon.
+An AI-powered routing system for WhatsApp messages built for the **HackerRank Orchestrate** 24-hour hackathon.
 
-## Message Notification Router
+For every incoming message in `dataset/messages.csv`, the system decides:
 
-Build an AI-powered system for WhatsApp that decides which messages deserve immediate attention, which should wait, and which should be muted.
-
-The system must reason over multimodal messages, including text messages, image posters/screenshots, and voice notes.
-
-WhatsApp is noisy. A user can receive family chats, society notices, school updates, co-worker messages, business account promotions, image posters, voice notes, and scams in the same message stream. Treating every message the same creates two bad outcomes: important messages get missed, and unwanted or risky messages interrupt the user.
-
-Read [`problem_statement.md`](./problem_statement.md) for the full task spec, input/output schema, allowed values, and submission format.
+| Action | Meaning |
+|---|---|
+| `notify` | Interrupt the user now — urgent or time-sensitive |
+| `digest` | Useful but low priority — show later |
+| `mute` | Suppress — repetitive, promotional, scam-like, or unsafe |
 
 ---
 
 ## Repository Layout
 
-```text
+```
 .
-├── AGENTS.md                         # Rules for AI coding tools + transcript logging
-├── problem_statement.md              # Full challenge statement
-├── README.md                         # You are here
-└── dataset/
-    ├── messages.csv                  # Messages to route
-    ├── output.csv                    # Blank submission template
-    ├── sample_messages.csv           # Solved examples
-    ├── users.csv                     # User notification behavior
-    ├── groups.csv                    # Group metadata
-    ├── group_members.csv             # User-group relationships
-    ├── business_accounts.csv         # Business sender metadata
-    ├── user_business_history.csv     # User-business history
-    ├── message_history.csv           # Historical messages
-    ├── message_events.csv            # User reactions to historical messages
-    ├── images.csv                    # Image IDs and media file paths
-    ├── voice_notes.csv               # Voice note IDs and media file paths
-    ├── daily_notification_summary.csv
-    └── media/
-        ├── images/
-        └── audio/
+├── code/
+│   ├── main.py                  # Router — reads dataset/, writes output.csv
+│   └── evaluation/
+│       └── main.py              # Evaluation script against sample labels
+├── dataset/
+│   ├── messages.csv             # 110 incoming messages to route
+│   ├── output.csv               # Generated predictions (do not edit manually)
+│   ├── sample_messages.csv      # Solved examples with expected output
+│   ├── users.csv                # User notification behavior + quiet hours
+│   ├── groups.csv               # Group metadata (type, size, activity)
+│   ├── group_members.csv        # Per-user group role, mute state, activity
+│   ├── business_accounts.csv    # Business sender verification + reports
+│   ├── user_business_history.csv# User–business relationship (orders, opt-ins)
+│   ├── message_history.csv      # Historical messages per user
+│   ├── message_events.csv       # User reactions to historical messages
+│   ├── images.csv               # Image IDs → file paths
+│   ├── voice_notes.csv          # Voice note IDs → file paths
+│   ├── daily_notification_summary.csv
+│   └── media/
+│       ├── images/              # .jpg files referenced by images.csv
+│       └── audio/               # .mp3 files referenced by voice_notes.csv
+├── viewer/
+│   ├── server/                  # Express API — serves joined CSV data + media
+│   │   └── index.js
+│   └── client/                  # Vite + React + Tailwind v4 simulation viewer
+│       └── src/
+│           ├── App.jsx
+│           ├── main.jsx
+│           └── index.css
+├── .gitignore
+├── AGENTS.md
+├── problem_statement.md
+└── README.md
 ```
 
 ---
 
-## What You Need to Build
+## Prerequisites
 
-For every row in `dataset/messages.csv`, produce one row in `output.csv` with:
-
-| Column | Meaning |
+| Tool | Version |
 |---|---|
-| `message_id` | Incoming message ID |
-| `action` | One of `notify`, `digest`, or `mute` |
-| `message_type` | Best-fit message category |
-| `reason` | Short human-readable explanation |
-| `confidence` | Number from `0` to `1` |
-| `evidence_message_ids` | Historical message IDs used as evidence; write `none` if there is no useful evidence |
+| Python | 3.9+ |
+| Node.js | 18+ |
+| npm | 9+ |
 
-Your system should make personalized decisions using the provided message, user, group, business, media, and historical interaction data.
-For image and voice-note messages, `images.csv` and `voice_notes.csv` only provide file paths; your system should inspect the media files themselves.
+No API keys are required. The router uses only local CSV and media files.
 
 ---
 
-## Suggested Workflow
+## Setup & Run
 
-1. Inspect `dataset/sample_messages.csv` to understand the expected output format.
-2. Load `dataset/messages.csv` and all relevant context files.
-3. Build your routing system using any approach: LLMs, retrieval, rules, classifiers, agents, or hybrids.
-4. Write predictions to `output.csv`.
-5. Evaluate your approach on the solved sample rows before submitting.
+### 1. Generate predictions
 
-You may use any language or runtime. Python, JavaScript, and TypeScript are all reasonable choices.
+```bash
+cd code
+python main.py
+```
 
----
+Reads all files from `dataset/` and writes `dataset/output.csv` with one prediction row per message. Prints the count on completion.
 
-## Requirements
+### 2. Launch the simulation viewer
 
-Your solution must:
+```bash
+cd viewer
+npm install
+npm run dev
+```
 
-- be runnable from the terminal
-- read the provided files from `dataset/`
-- produce a valid `output.csv`
-- include one prediction for every `message_id` in `dataset/messages.csv`
-- not use organizer-only files or hardcoded labels
+This starts both the backend and frontend in the **same terminal** using `concurrently`:
 
-If you use API keys or secrets, read them from environment variables. Never hardcode secrets in the repo.
-
----
-
-## Evaluation
-
-Your `output.csv` will be compared against hidden ground-truth labels.
-
-The scoring will consider:
-
-- correctness of `action`
-- correctness of `message_type`
-- usefulness and consistency of `reason`
-- whether `evidence_message_ids` point to relevant historical messages
-- reasonable confidence calibration
-
-Strong systems will combine retrieval, structured metadata, behavioral history, safety checks, OCR/ASR handling, and contextual reasoning.
-
----
-
-## Chat Transcript Logging
-
-This repo includes an [`AGENTS.md`](./AGENTS.md) file for AI coding tools. It asks compatible tools to append conversation summaries to:
-
-| Platform | Path |
+| Process | URL |
 |---|---|
-| macOS / Linux | `$HOME/hackerrank_orchestrate_august26/log.txt` |
-| Windows | `%USERPROFILE%\hackerrank_orchestrate_august26\log.txt` |
+| Express API | `http://localhost:4000` |
+| Vite frontend | `http://localhost:5173` |
 
-Upload this log as your chat transcript at submission time. Do not paste secrets into the chat.
+Open `http://localhost:5173` in your browser.
 
 ---
 
-## Submission
+## Approach Overview
 
-Submit the following files as instructed by HackerRank:
+### Routing pipeline (`code/main.py`)
 
-1. **Code zip**: full runnable solution, prompts/configs, README, and any evaluation files.
-2. **Predictions CSV**: final `output.csv` for all rows in `dataset/messages.csv`.
-3. **Chat transcript**: the `log.txt` described above.
+The router is a deterministic rule-based classifier. It processes each message through a layered decision tree using all available context files:
 
-Before submitting, confirm:
+**1. Data loading**
 
-- `output.csv` has one row per row in `dataset/messages.csv`.
-- `output.csv` has the exact required columns in the exact required order.
-- Your runnable code and setup instructions are included in `code.zip`.
+All CSV files are loaded once at startup into in-memory dictionaries keyed by their primary ID (`user_id`, `group_id`, `business_id`, etc.) for O(1) lookups per message.
+
+**2. Scam and safety check (highest priority)**
+
+Before any other logic, the message text is scanned for risk signals — OTP requests, credential pressure, suspicious URLs, account-blocking urgency, and prompt-injection attempts (messages that try to instruct the router itself). Any message hitting two or more risk keywords is immediately routed to `mute / scam` regardless of sender or conversation type.
+
+**3. Conversation-type branching**
+
+The pipeline then branches on `conversation_type`:
+
+- **Business** — checks `business_accounts.csv` for verification status and `user_business_history.csv` for an active relationship. Verified businesses with a matching order, booking, or appointment history are routed `notify / business_update`. Verified businesses without history default to `digest`. Unverified businesses with promotional language are `mute / promotion`.
+
+- **Group** — checks `groups.csv` for group type and `group_members.csv` for the user's mute state and role. High-context groups (society, coworker, school) with urgent keywords or trusted admin senders are routed `notify / urgent`. Family and extended-family groups with high forward counts or blessing/greeting patterns are `mute / forward` or `digest / greeting`. Marketplace groups with selling language are `digest / promotion`. Muted groups fall back to `digest`.
+
+- **Personal** — re-runs the scam check first. Known trusted senders with urgent language are `notify / urgent`. Unknown senders with no risk signals are `digest / personal`.
+
+**4. Evidence retrieval**
+
+For each message, `message_history.csv` is searched for past messages to the same user with overlapping text tokens (three or more shared words, or substring match). Up to three matching historical message IDs are attached as `evidence_message_ids`. If no match is found, `none` is written.
+
+**5. Confidence scoring**
+
+Fixed confidence tiers are assigned by decision path:
+- `0.90` — scam/safety mute (high certainty)
+- `0.87` — urgent group notify
+- `0.85` — urgent personal notify
+- `0.82–0.84` — verified business digest / marketplace
+- `0.78–0.80` — non-urgent business or greeting digest
+- `0.74` — muted group fallback
+- `0.72` — ambiguous / unknown fallback
+
+---
+
+### Simulation viewer (`viewer/`)
+
+A MERN-stack web app for inspecting every input message alongside its routing decision side by side.
+
+**Backend** (`viewer/server/index.js`) — Express server that:
+- Reads `messages.csv`, `output.csv`, `groups.csv`, `users.csv`, and `business_accounts.csv` on each request using `csv-parse`
+- Joins all rows by their IDs into a single enriched object per message
+- Serves media files (images and audio) directly from `dataset/media/` via `/api/media/image/:id` and `/api/media/audio/:id`
+
+**Frontend** (`viewer/client/`) — Vite + React 19 + Tailwind CSS v4:
+- Fetches the joined simulation data from `/api/simulation`
+- Renders each message as a collapsible card color-coded by action (green = notify, blue = digest, red = mute)
+- Expanded view shows a two-column layout: left for raw input fields + message text / image / audio player, right for the routing decision with action badge, type badge, reason text, confidence bar, and evidence IDs
+- Filter bar supports free-text search, action filter, and message-type filter
+- Stats bar shows total / notify / digest / mute counts at a glance
+
+**Tailwind v4 setup** uses `@tailwindcss/vite` as a first-class Vite plugin — no `tailwind.config.js`, no PostCSS config, just `@import "tailwindcss"` in `index.css`. This is the only correct setup for Tailwind v4 (CRA is incompatible).
+
+---
+
+## Output Schema
+
+`dataset/output.csv` columns in required order:
+
+| Column | Type | Description |
+|---|---|---|
+| `message_id` | string | Matches input `message_id` |
+| `action` | `notify` \| `digest` \| `mute` | Routing decision |
+| `message_type` | string | Best-fit category (see allowed values below) |
+| `reason` | string | Human-readable explanation |
+| `confidence` | float 0–1 | Certainty of the decision |
+| `evidence_message_ids` | string | Semicolon-separated historical IDs, or `none` |
+
+Allowed `message_type` values: `personal`, `urgent`, `event`, `payment`, `business_update`, `promotion`, `greeting`, `forward`, `spam`, `scam`, `unknown`
+
+---
+
+## Submission Checklist
+
+- [ ] `dataset/output.csv` has exactly 110 rows — one per `message_id` in `messages.csv`
+- [ ] All six required columns are present in the correct order
+- [ ] No hardcoded labels or organizer-only files used
+- [ ] `code/main.py` runs end-to-end from a clean terminal with `python main.py`
+- [ ] Chat transcript log exists at `%USERPROFILE%\hackerrank_orchestrate_august26\log.txt`
